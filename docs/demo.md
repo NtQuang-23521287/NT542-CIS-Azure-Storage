@@ -39,6 +39,8 @@ $env:ARM_SUBSCRIPTION_ID = $env:AZURE_SUBSCRIPTION_ID
 $env:TF_VAR_subscription_id = $env:AZURE_SUBSCRIPTION_ID
 $env:TF_VAR_resource_group_name = 'nt542-phase-k-<unique-lab-suffix>'
 $env:TF_VAR_storage_account_name = '<globally-unique-lowercase-name>'
+$env:RESOURCE_GROUP = $env:TF_VAR_resource_group_name
+$env:STORAGE_ACCOUNT_NAME = $env:TF_VAR_storage_account_name
 $env:TF_VAR_location = '<verified-azure-region>'
 $env:TF_VAR_owner = '<lab-owner-id>'
 $env:TF_VAR_expires_on = '<YYYY-MM-DD-cleanup-date>'
@@ -47,6 +49,7 @@ $env:ARM_USE_CLI = 'true'
 $stateAccount = '<existing-private-state-account>'
 $stateContainer = '<existing-state-container>'
 $stateKey = 'nt542-phase-k-minimal.tfstate'
+New-Item -ItemType Directory -Force build | Out-Null
 az account show --subscription $env:AZURE_SUBSCRIPTION_ID --query '{id:id,name:name,tenantId:tenantId}' -o json
 az group exists --subscription $env:AZURE_SUBSCRIPTION_ID --name $env:TF_VAR_resource_group_name
 ```
@@ -65,9 +68,9 @@ The minimal Storage account has public network access disabled and no Private En
 
 ## 4. Scan, drift and remediation story
 
-Start with `acg scan --source azure --service storage --output build/phase-k-evidence.jsonl` after setting `RESOURCE_GROUP` to the dedicated RG and the Storage SDK's `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` for a **read-only** lab identity. Observe the secure baseline. Do not print the secret or put it in a tracked file.
+Start with `acg scan --source azure --service storage --output build/phase-k-live-evidence.jsonl` after setting `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` for a **read-only** lab identity. The `RESOURCE_GROUP` and `STORAGE_ACCOUNT_NAME` values above must match the deployed account. Observe the secure baseline. Do not print the secret or put it in a tracked file.
 
-If a controlled live drift test is approved, use a separate operator session with rights only on that Storage account. One reversible example is `az storage account update --subscription $env:AZURE_SUBSCRIPTION_ID --resource-group $env:TF_VAR_resource_group_name --name $env:TF_VAR_storage_account_name --https-only false`. This weakens the secure-transfer configuration even though the minimal profile still blocks public data-plane access, so do it only in the dedicated lab and restore it promptly. [Azure CLI parameter reference](https://learn.microsoft.com/en-us/cli/azure/storage/account?view=azure-cli-latest). Re-run `acg scan --source azure --service storage --output build/phase-k-evidence.jsonl` and confirm `ACG-STO-001` is found.
+If a controlled live drift test is approved, use a separate operator session with rights only on that Storage account. One reversible example is `az storage account update --subscription $env:AZURE_SUBSCRIPTION_ID --resource-group $env:TF_VAR_resource_group_name --name $env:TF_VAR_storage_account_name --https-only false`. This weakens the secure-transfer configuration even though the minimal profile still blocks public data-plane access, so do it only in the dedicated lab and restore it promptly. [Azure CLI parameter reference](https://learn.microsoft.com/en-us/cli/azure/storage/account?view=azure-cli-latest). Re-run `acg scan --source azure --service storage --output build/phase-k-live-evidence.jsonl` and confirm `ACG-STO-001` is found. Before planning in that session, set `AZURE_SUBSCRIPTION_ID`, `RESOURCE_GROUP`, `STORAGE_ACCOUNT_NAME`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET` for the dedicated lab and scoped write identity.
 
 ```powershell
 acg remediation plan --source azure --service storage --finding ACG-STO-001 --output build/phase-k-plan.json
@@ -76,11 +79,11 @@ acg remediation apply --plan build/phase-k-plan.json --dry-run
 acg remediation approve --plan build/phase-k-plan.json --approver '<reviewer-id>' --confirm-hash $plan.plan_hash --output build/phase-k-approval.json
 ```
 
-The approver compares the resource ID, before state, desired state, expiry, hash and cost/risk fields. A fixture plan cannot be executed against Azure. For a **separately approved live remediation**, initialize an empty lab exception DB (`acg exception init --db build/phase-k-exceptions.db`), check narrow remediator RBAC, then set `ALLOW_AZURE_MUTATIONS=true` only in that operator session and run `acg remediation apply --plan build/phase-k-plan.json --approval build/phase-k-approval.json --exceptions-db build/phase-k-exceptions.db --execute`. Re-scan and inspect the verification result. If execution is not approved, restore the secure setting manually with `az storage account update ... --https-only true`, then re-scan. Never leave the controlled drift in place.
+The approver compares the resource ID, before state, desired state, expiry, hash and cost/risk fields. Create, approve and execute the plan within its 15-minute lifetime; if it expires, create a new plan and approval. The plan and approval output files must not already exist. A fixture plan cannot be executed against Azure. For a **separately approved live remediation**, initialize an empty lab exception DB (`acg exception init --db build/phase-k-exceptions.db`; this file must not already exist), check narrow remediator RBAC, then set `ALLOW_AZURE_MUTATIONS=true` only in that operator session and run `acg remediation apply --plan build/phase-k-plan.json --approval build/phase-k-approval.json --exceptions-db build/phase-k-exceptions.db --execute`. Re-scan and inspect the verification result. If execution is not approved, restore the secure setting manually with `az storage account update ... --https-only true`, then re-scan. Never leave the controlled drift in place.
 
 For an exception demonstration, use `acg exception request`, `activate`, `list`, `verify-chain`, and `revoke` with the exact Storage ARM ID and rule; [Phase G status](phase-g-status.md) gives the arguments and version checks. An active exception for the same resource/rule blocks Phase F execution; close it before attempting remediation. For the incident flow, use a clearly labeled monitor fixture and the `acg incident scan --source fixture` / `acg incident verify --source fixture` sequence in [Phase I status](phase-i-status.md); use a fresh event time after exception activation. Do not claim an Azure Monitor detection from a fixture. A real incident demo needs a separate private data-plane path, successful Blob operation, ingestion evidence, query permission and a follow-up verification.
 
-Run `acg report --input build/phase-k-evidence.jsonl --output build/phase-k-report.html --redact` for the local report. Phase H automatically emits scan events; exception/remediation/incident events are not automatically exported into that same JSONL, so do not present the HTML as a complete lifecycle audit. Keep all real evidence private for at most 30 days as described in [Phase H status](phase-h-status.md).
+Run `acg report --input build/phase-k-live-evidence.jsonl --output build/phase-k-live-report.html --redact` for the local report; the output file must not already exist. Phase H automatically emits scan events; exception/remediation/incident events are not automatically exported into that same JSONL, so do not present the HTML as a complete lifecycle audit. Keep all real evidence private for at most 30 days as described in [Phase H status](phase-h-status.md).
 
 ## 5. Safe cleanup and verification
 

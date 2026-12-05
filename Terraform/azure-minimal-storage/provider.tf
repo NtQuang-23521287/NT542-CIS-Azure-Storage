@@ -16,5 +16,9 @@ provider "azurerm" {
   subscription_id            = var.subscription_id
   skip_provider_registration = true
 
-  features {}
+  features {
+    storage {
+      data_plane_available = false
+    }
+  }
 }
