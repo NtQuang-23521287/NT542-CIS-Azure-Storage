@@ -2,6 +2,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 from datetime import UTC, datetime, timedelta
@@ -110,6 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch = subparsers.add_parser("watch", help="run compliance scans repeatedly")
     _add_scan_arguments(watch)
     watch.add_argument("--format", choices=("text", "jsonl"), default="text")
+    watch.add_argument("--output", type=Path, help="append schema-v1 JSONL evidence")
     watch.add_argument("--interval", type=_positive_float, default=60.0)
     watch.add_argument("--iterations", type=_positive_int)
 
@@ -126,12 +128,14 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--finding", required=True, help="finding ID or unique rule ID")
     plan.add_argument("--resource", help="resource name if the finding is ambiguous")
     plan.add_argument("--output", type=Path, help="create a new plan file")
+    plan.add_argument("--evidence", type=Path)
 
     approve = remediation_commands.add_parser("approve", help="approve one exact plan")
     approve.add_argument("--plan", required=True, type=Path)
     approve.add_argument("--approver", required=True)
     approve.add_argument("--confirm-hash", required=True)
     approve.add_argument("--output", type=Path, help="create a new approval file")
+    approve.add_argument("--evidence", type=Path)
 
     apply = remediation_commands.add_parser("apply", help="dry-run or execute one plan")
     apply.add_argument("--plan", required=True, type=Path)
@@ -140,6 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--exceptions-db", type=Path, help="reviewed SQLite exception store"
     )
     apply.add_argument("--rules", type=Path)
+    apply.add_argument("--evidence", type=Path)
     mode = apply.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--execute", action="store_true")
@@ -159,6 +164,8 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         command = exception_commands.add_parser(name)
         command.add_argument("--db", required=True, type=Path)
+        if name in {"request", "activate", "revoke", "expire"}:
+            command.add_argument("--evidence", type=Path)
         if name == "request":
             for field in (
                 "resource-id",
@@ -379,6 +386,46 @@ def _emit_text(states, findings) -> None:
         )
 
 
+def _record_scan(output, states, findings, run_id, source, started, rules) -> None:
+    catalog = load_rule_catalog(rules) if rules else load_default_rule_catalog()
+    evaluated = sum(
+        rule.service == state.resource.service
+        for state in states
+        for rule in catalog.rules
+    )
+    events = [
+        make_event(
+            "FINDING",
+            run_id=run_id,
+            resource=finding.resource.to_dict(),
+            source=source,
+            data={
+                key: value
+                for key, value in finding.to_dict().items()
+                if key != "resource"
+            },
+        )
+        for finding in findings
+    ]
+    events.append(
+        make_event(
+            "RUN_COMPLETED",
+            run_id=run_id,
+            resource=None,
+            source=source,
+            data={
+                "status": "COMPLETED",
+                "resources": [state.resource.to_dict() for state in states],
+                "resources_scanned": len(states),
+                "rules_evaluated": evaluated,
+                "findings": len(findings),
+                "duration_ms": round((time.perf_counter() - started) * 1000),
+            },
+        )
+    )
+    append_events(output, events)
+
+
 def _run_scan(args: argparse.Namespace) -> int:
     run_id = str(uuid4())
     source = {
@@ -417,6 +464,7 @@ def _run_scan(args: argparse.Namespace) -> int:
                         source=source,
                         data={
                             "status": "ERROR",
+                            "resources": [],
                             "error_type": type(exc).__name__,
                             "duration_ms": round(
                                 (time.perf_counter() - started) * 1000
@@ -427,44 +475,7 @@ def _run_scan(args: argparse.Namespace) -> int:
             )
         raise
     if args.output:
-        catalog = (
-            load_rule_catalog(args.rules) if args.rules else load_default_rule_catalog()
-        )
-        evaluated = sum(
-            rule.service == state.resource.service
-            for state in states
-            for rule in catalog.rules
-        )
-        events = [
-            make_event(
-                "FINDING",
-                run_id=run_id,
-                resource=finding.resource.to_dict(),
-                source=source,
-                data={
-                    key: value
-                    for key, value in finding.to_dict().items()
-                    if key != "resource"
-                },
-            )
-            for finding in findings
-        ]
-        events.append(
-            make_event(
-                "RUN_COMPLETED",
-                run_id=run_id,
-                resource=None,
-                source=source,
-                data={
-                    "status": "COMPLETED",
-                    "resources_scanned": len(states),
-                    "rules_evaluated": evaluated,
-                    "findings": len(findings),
-                    "duration_ms": round((time.perf_counter() - started) * 1000),
-                },
-            )
-        )
-        append_events(args.output, events)
+        _record_scan(args.output, states, findings, run_id, source, started, args.rules)
     if args.format == "json":
         print(json.dumps(_scan_document(states, findings), indent=2))
     else:
@@ -476,7 +487,56 @@ def _run_watch(args: argparse.Namespace) -> int:
     cycle = 1
     had_findings = False
     while True:
-        states, findings = _collect_scan(args)
+        run_id = str(uuid4())
+        source = {
+            "mode": "azure" if args.source == "azure" else "fixture",
+            "collector": args.service or "storage",
+            "catalog_version": 1,
+        }
+        started_at = datetime.now(UTC)
+        started = time.perf_counter()
+        if args.output:
+            append_events(
+                args.output,
+                [
+                    make_event(
+                        "RUN_STARTED",
+                        run_id=run_id,
+                        resource=None,
+                        source=source,
+                        data={},
+                        now=started_at,
+                    )
+                ],
+            )
+        try:
+            states, findings = _collect_scan(args)
+        except Exception as exc:
+            if args.output:
+                append_events(
+                    args.output,
+                    [
+                        make_event(
+                            "RUN_COMPLETED",
+                            run_id=run_id,
+                            resource=None,
+                            source=source,
+                            data={
+                                "status": "ERROR",
+                                "resources": [],
+                                "error_type": type(exc).__name__,
+                                "duration_ms": round(
+                                    (time.perf_counter() - started) * 1000
+                                ),
+                            },
+                        )
+                    ],
+                )
+            raise
+        if args.output:
+            _record_scan(
+                args.output, states, findings, run_id, source, started, args.rules
+            )
         had_findings = had_findings or bool(findings)
         if args.format == "jsonl":
             print(json.dumps(_scan_document(states, findings, cycle=cycle)))
@@ -505,6 +565,56 @@ def _emit_artifact(document: dict, output: Path | None) -> None:
         print(f"Created {output}")
 
 
+def _lifecycle_event(path, kind, resource, source, data):
+    if path:
+        append_events(
+            path,
+            [
+                make_event(
+                    kind,
+                    run_id=str(uuid4()),
+                    resource=resource,
+                    source=source,
+                    data=data,
+                )
+            ],
+        )
+
+
+def _plan_event(args, kind, plan, **data):
+    _lifecycle_event(
+        args.evidence,
+        kind,
+        plan.resource,
+        {"mode": plan.source, "collector": plan.resource["service"]},
+        {"rule_id": plan.rule_id, "plan_id": plan.plan_id, **data},
+    )
+
+
+def _exception_resource(record):
+    match = re.fullmatch(
+        r"/subscriptions/([^/]+)/resourcegroups/([^/]+)/providers/"
+        r"(microsoft\.storage/storageaccounts|microsoft\.keyvault/vaults|microsoft\.sql/servers)/([^/]+)",
+        record["resource_id"],
+        re.IGNORECASE,
+    )
+    if not match or match.group(4).lower() != record["resource_name"].lower():
+        raise ValueError(
+            "exception resource ID and name must match a supported ARM resource"
+        )
+    service = {
+        "microsoft.storage/storageaccounts": "storage",
+        "microsoft.keyvault/vaults": "key_vault",
+        "microsoft.sql/servers": "sql",
+    }[match.group(3).lower()]
+    return {
+        "service": service,
+        "name": record["resource_name"],
+        "resource_group": match.group(2),
+        "subscription_id": match.group(1),
+    }
+
+
 def _run_remediation_plan(args: argparse.Namespace) -> int:
     states, findings = _collect_scan(args)
     matches = [
@@ -523,6 +633,7 @@ def _run_remediation_plan(args: argparse.Namespace) -> int:
     rule = next(rule for rule in catalog.rules if rule.id == finding.rule_id)
     plan = create_plan(finding, state, rule, source=args.source)
     _emit_artifact(plan.to_dict(), args.output)
+    _plan_event(args, "REMEDIATION_PLANNED", plan, status="PLANNED")
     return EXIT_OK
 
 
@@ -532,6 +643,7 @@ def _run_remediation_approve(args: argparse.Namespace) -> int:
         raise InvalidPlanError("confirmed hash does not match the plan")
     approval = approve_plan(plan, args.approver)
     _emit_artifact(approval.to_dict(), args.output)
+    _plan_event(args, "REMEDIATION_APPROVED", plan, status="APPROVED")
     return EXIT_OK
 
 
@@ -605,6 +717,8 @@ def _run_remediation_apply(args: argparse.Namespace) -> int:
             executor = AzureExecutor(
                 cli_runner=AzureCliJsonRunner(plan.resource["subscription_id"])
             )
+        _plan_event(args, "REMEDIATION_EXECUTION", plan, status="STARTED")
+        started = time.perf_counter()
         result = apply_plan(
             plan,
             approval=approval,
@@ -615,6 +729,18 @@ def _run_remediation_apply(args: argparse.Namespace) -> int:
                 current, args.exceptions_db
             ),
         )
+    if args.dry_run:
+        _plan_event(args, "REMEDIATION_DRY_RUN", plan, status=result.status)
+    elif result.status == "VERIFIED":
+        _plan_event(
+            args,
+            "REMEDIATION_VERIFIED",
+            plan,
+            status=result.status,
+            verification_ms=round((time.perf_counter() - started) * 1000),
+        )
+    else:
+        _plan_event(args, "REMEDIATION_FAILED", plan, status=result.status)
     print(json.dumps(result.to_dict()))
     return (
         EXIT_OK if result.status in {"DRY_RUN", "VERIFIED"} else EXIT_OPERATIONAL_ERROR
@@ -660,8 +786,49 @@ def _run_exception(args: argparse.Namespace) -> int:
         ]
     else:
         result = {"events": repo.verify_chain(), "valid": True}
+    if command in {"request", "activate", "revoke", "expire"} and args.evidence:
+        resource = _exception_resource(result)
+        actor = {
+            "request": lambda: result["owner"],
+            "activate": lambda: args.approved_by,
+            "revoke": lambda: args.actor,
+            "expire": lambda: "system",
+        }[command]()
+        kind = {
+            "request": "CREATED",
+            "activate": "ACTIVATED",
+            "revoke": "REVOKED",
+            "expire": "EXPIRED",
+        }[command]
+        _lifecycle_event(
+            args.evidence,
+            f"EXCEPTION_{kind}",
+            resource,
+            {"mode": "azure", "collector": resource["service"]},
+            {
+                "rule_id": result["rule_id"],
+                "exception_id": result["id"],
+                "actor": actor,
+                "status": result["status"],
+            },
+        )
     print(json.dumps(result, indent=2))
     return EXIT_OK
+
+
+def _record_apply_refusal(args, status):
+    if (args.command, getattr(args, "remediation_command", None)) != (
+        "remediation",
+        "apply",
+    ):
+        return
+    if not args.execute or not args.evidence:
+        return
+    try:
+        plan = read_plan(_read_artifact(args.plan))
+        _plan_event(args, "REMEDIATION_FAILED", plan, status=status)
+    except OSError, ValueError, RuntimeError:
+        pass
 
 
 def _run_report(args: argparse.Namespace) -> int:
@@ -778,12 +945,15 @@ def main(argv: list[str] | None = None) -> int:
             return _run_remediation_apply(args)
         return _run_scan(args)
     except (InvalidRuleSetError, InvalidPlanError) as exc:
+        _record_apply_refusal(args, "CONFIGURATION_ERROR")
         print(f"Invalid rule set or configuration: {exc}", file=sys.stderr)
         return EXIT_CONFIGURATION_ERROR
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        _record_apply_refusal(args, "CONFIGURATION_ERROR")
         print(f"Invalid fixture or configuration: {exc}", file=sys.stderr)
         return EXIT_CONFIGURATION_ERROR
     except AzureError as exc:
+        _record_apply_refusal(args, "OPERATIONAL_ERROR")
         # Only the type and Azure error code: SDK messages can echo request details.
         code = getattr(getattr(exc, "error", None), "code", None)
         print(
@@ -793,6 +963,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_OPERATIONAL_ERROR
     except (OSError, RuntimeError) as exc:
+        _record_apply_refusal(args, "OPERATIONAL_ERROR")
         print(f"Operational failure: {exc}", file=sys.stderr)
         return EXIT_OPERATIONAL_ERROR
 
