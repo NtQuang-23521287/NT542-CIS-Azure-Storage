@@ -2,6 +2,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
+from azure.core.exceptions import ResourceNotFoundError
 
 from azure_compliance_guard import cli
 from azure_compliance_guard.cli import main
@@ -210,6 +211,33 @@ def test_missing_fixture_is_an_operational_failure(capsys, tmp_path):
 
     assert exit_code == 2
     assert "missing.json" in capsys.readouterr().err
+
+
+def test_azure_storage_scan_sdk_failure_is_operational(capsys, monkeypatch):
+    for name in (
+        "AZURE_SUBSCRIPTION_ID",
+        "RESOURCE_GROUP",
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
+        "STORAGE_ACCOUNT_NAME",
+    ):
+        monkeypatch.setenv(name, "dummy")
+    monkeypatch.setattr("azure.identity.ClientSecretCredential", Mock())
+    monkeypatch.setattr("azure.mgmt.storage.StorageManagementClient", Mock())
+    collector = Mock()
+    collector.collect.side_effect = ResourceNotFoundError(
+        message="ResourceGroupNotFound\nsecret-value"
+    )
+    monkeypatch.setattr(cli, "AzureStorageCollector", Mock(return_value=collector))
+
+    exit_code = main(["scan", "--source", "azure", "--service", "storage"])
+
+    output = capsys.readouterr()
+    assert exit_code == 2
+    assert output.err.startswith("Operational failure: ResourceNotFoundError")
+    assert "secret-value" not in output.err
+    assert "Traceback" not in output.err
 
 
 def test_invalid_rule_set_has_configuration_exit_code(capsys, tmp_path):

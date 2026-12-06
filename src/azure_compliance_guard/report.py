@@ -45,6 +45,25 @@ def _label(value: object, prefix: str) -> str:
     return f"{prefix}-{digest}"
 
 
+def _public_resource(raw: dict) -> dict:
+    service = raw.get("service")
+    safe_service = service if service in _SAFE_SERVICES else "resource"
+    return {
+        "service": safe_service,
+        "name": _label(raw["name"], safe_service),
+        "group": _label(raw["resource_group"], "group"),
+        "subscription": _label(raw["subscription_id"], "sub")
+        if raw.get("subscription_id")
+        else "Not recorded",
+    }
+
+
+def _resource_key(resource: dict) -> tuple:
+    return tuple(
+        resource[field] for field in ("service", "name", "group", "subscription")
+    )
+
+
 def _mask_ip(value: object) -> str:
     try:
         address = ipaddress.ip_address(value)
@@ -153,6 +172,8 @@ def _public_data(event_type: str, raw: dict) -> dict:
         case_id = raw.get("case_id")
         status = raw.get("mapping_status")
         covered = raw.get("covered_rules")
+        tool = raw.get("tool")
+        tool_version = raw.get("tool_version")
         return {
             "case_id": case_id
             if isinstance(case_id, str)
@@ -162,6 +183,15 @@ def _public_data(event_type: str, raw: dict) -> dict:
             "tn": _count(raw.get("tn")),
             "fp": _count(raw.get("fp")),
             "fn": _count(raw.get("fn")),
+            "not_comparable": _count(raw.get("not_comparable")),
+            "error": _count(raw.get("error")),
+            "tool": tool
+            if isinstance(tool, str) and tool in {"acg", "azure_policy", "prowler"}
+            else None,
+            "tool_version": tool_version
+            if isinstance(tool_version, str)
+            and re.fullmatch(r"[A-Za-z0-9 ._-]{1,40}", tool_version)
+            else None,
             "covered_rules": [rule for rule in covered if _known_rule(rule)]
             if isinstance(covered, list)
             else [],
@@ -177,18 +207,7 @@ def public_events(events: list[dict]) -> list[dict]:
     projected = []
     for event in events:
         raw_resource = event["resource"]
-        service = raw_resource.get("service") if raw_resource else None
-        safe_service = service if service in _SAFE_SERVICES else "resource"
-        resource = None
-        if raw_resource:
-            resource = {
-                "service": safe_service,
-                "name": _label(raw_resource["name"], safe_service),
-                "group": _label(raw_resource["resource_group"], "group"),
-                "subscription": _label(raw_resource["subscription_id"], "sub")
-                if raw_resource.get("subscription_id")
-                else "Not recorded",
-            }
+        resource = _public_resource(raw_resource) if raw_resource else None
         mode = event["source"].get("mode")
         collector = event["source"].get("collector")
         projected.append(
@@ -229,17 +248,79 @@ def build_report_context(events: list[dict]) -> dict:
         and event["data"]["status"] == "COMPLETED"
     ]
     rules_evaluated = sum(item["rules_evaluated"] or 0 for item in completed)
-    finding_rows = [event for event in projected if event["event_type"] == "FINDING"]
-    findings = len(finding_rows)
+    all_findings = [event for event in projected if event["event_type"] == "FINDING"]
+    latest = {}
+    for item in sorted(all_findings, key=lambda value: value["timestamp"]):
+        latest[(_resource_key(item["resource"]), item["data"]["rule_id"])] = item
+    finding_rows = list(latest.values())
+    completed_runs = [
+        (raw, public)
+        for raw, public in zip(events, projected, strict=True)
+        if raw["event_type"] == "RUN_COMPLETED"
+        and public["data"]["status"] == "COMPLETED"
+    ]
+    service_resources = {}
+    for raw in events:
+        resources = [raw["resource"]] if raw["resource"] else []
+        if raw["event_type"] == "RUN_COMPLETED":
+            resources += raw["data"].get("resources", [])
+        for resource in resources:
+            key = _resource_key(_public_resource(resource))
+            service_resources.setdefault(resource["service"], set()).add(key)
+    for item in finding_rows:
+        key = (_resource_key(item["resource"]), item["data"]["rule_id"])
+        verified_later = any(
+            later["event_type"] == "REMEDIATION_VERIFIED"
+            and later["resource"]
+            and (_resource_key(later["resource"]), later["data"].get("rule_id")) == key
+            and later["timestamp"] > item["timestamp"]
+            for later in projected
+        )
+        clean_scan_later = any(
+            public["timestamp"] > item["timestamp"]
+            and (
+                key[0]
+                in {
+                    _resource_key(_public_resource(resource))
+                    for resource in raw["data"]["resources"]
+                }
+                if "resources" in raw["data"]
+                else len(service_resources.get(item["resource"]["service"], ())) == 1
+                and raw["source"].get("collector")
+                in {
+                    "all",
+                    item["resource"]["service"],
+                    "key-vault"
+                    if item["resource"]["service"] == "key_vault"
+                    else item["resource"]["service"],
+                }
+            )
+            and not any(
+                finding["run_id"] == public["run_id"]
+                and (_resource_key(finding["resource"]), finding["data"]["rule_id"])
+                == key
+                for finding in all_findings
+            )
+            for raw, public in completed_runs
+        )
+        item["data"]["status"] = (
+            "RESOLVED" if verified_later or clean_scan_later else "FAIL"
+        )
+    findings = len(all_findings)
     passing = max(0, rules_evaluated - findings)
     summary = {
         "compliance": f"{passing / rules_evaluated * 100:.1f}%"
         if rules_evaluated
         else "N/A",
         "pass": passing if rules_evaluated else "N/A",
-        "warning": sum(item["data"]["severity"] == "WARNING" for item in finding_rows),
+        "findings": sum(item["data"]["status"] == "FAIL" for item in finding_rows),
+        "warning": sum(
+            item["data"]["status"] == "FAIL" and item["data"]["severity"] == "WARNING"
+            for item in finding_rows
+        ),
         "critical": sum(
-            item["data"]["severity"] in {"CRITICAL", "ESCALATED_CRITICAL"}
+            item["data"]["status"] == "FAIL"
+            and item["data"]["severity"] in {"CRITICAL", "ESCALATED_CRITICAL"}
             for item in finding_rows
         ),
         "resources": sum(item["resources_scanned"] or 0 for item in completed),
@@ -304,19 +385,56 @@ def build_report_context(events: list[dict]) -> dict:
         "escalated": kinds.count("INCIDENT_ESCALATED"),
     }
     cases = [item for item in projected if item["event_type"] == "VALIDATION_CASE"]
+    live_validation = any(
+        event["event_type"] == "VALIDATION_CASE"
+        and event["source"].get("collector") == "live_validation"
+        for event in events
+    )
+    live_cases = [
+        item
+        for item, event in zip(projected, events, strict=True)
+        if event["event_type"] == "VALIDATION_CASE"
+        and event["source"].get("collector") == "live_validation"
+    ]
+    tool_rows = []
+    for tool, label in (
+        ("acg", "ACG"),
+        ("azure_policy", "Azure Policy"),
+        ("prowler", "Prowler"),
+    ):
+        matching = [item["data"] for item in live_cases if item["data"]["tool"] == tool]
+        tool_rows.append(
+            {
+                "label": label,
+                "version": next(
+                    (item["tool_version"] for item in matching if item["tool_version"]),
+                    "Not recorded",
+                ),
+                **{
+                    key: sum(item[key] or 0 for item in matching)
+                    for key in ("tp", "tn", "fp", "fn", "not_comparable", "error")
+                },
+            }
+        )
     covered_rules = {rule for item in cases for rule in item["data"]["covered_rules"]}
     try:
         acg_version = version("nt542-cis-azure-storage")
     except PackageNotFoundError:
         acg_version = "local checkout"
     validation = {
-        "scope": "Offline fixture" if cases else "No validation cases recorded",
+        "scope": "Live lab comparison"
+        if live_validation
+        else "Offline fixture"
+        if cases
+        else "No validation cases recorded",
+        "live_validation": live_validation,
         "case_count": len(cases),
         "run_at": min((item["timestamp"] for item in cases), default="Not recorded"),
         "acg_version": acg_version,
         "catalog_version": 1,
         "prowler_version": "Not run",
         "azure_policy_version": "Not run",
+        "tools": tool_rows,
         "covered_rules": len(covered_rules),
         "catalog_rules": len(_RULE_TITLES),
         **{

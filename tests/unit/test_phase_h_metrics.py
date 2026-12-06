@@ -4,7 +4,11 @@ import re
 from datetime import UTC, datetime, timedelta
 
 from azure_compliance_guard.evidence import make_event
-from azure_compliance_guard.report import build_report_context, render_report
+from azure_compliance_guard.report import (
+    build_report_context,
+    public_events,
+    render_report,
+)
 
 NOW = datetime(2026, 10, 24, tzinfo=UTC)
 SOURCE = {"mode": "fixture", "collector": "demo"}
@@ -153,6 +157,99 @@ def test_validation_appendix_keeps_all_cases_and_unknown_comparators():
         "UNVERIFIED",
         "PARTIAL",
     ]
+    html = render_report(events)
+    assert "Fixture confusion matrix" in html
+    assert "TP 4 · TN 4 · FP 0 · FN 0" in html
+    assert "Prowler Not run" in html
+
+
+def test_validation_note_changes_only_for_live_collector():
+    fixture = event(
+        "VALIDATION_CASE",
+        {
+            "case_id": "ACG-VAL-FIXTURE",
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0,
+            "covered_rules": [],
+            "mapping_status": "UNVERIFIED",
+        },
+        resource=None,
+    )
+    assert (
+        "Prowler and Azure Policy were not run. Fixture-only results"
+        in render_report([fixture])
+    )
+    live = event("VALIDATION_CASE", fixture["data"], resource=None)
+    live["source"]["collector"] = "live_validation"
+    html = render_report([live])
+    assert (
+        "Live comparison against Azure Policy and Prowler on a disposable lab." in html
+    )
+    assert "Prowler and Azure Policy were not run" not in html
+
+
+def test_live_validation_versions_and_counts_stay_separate_by_tool():
+    cases = []
+    for tool, tool_version, counts in (
+        ("acg", "0.1.0", (1, 2, 3, 4, 0, 1)),
+        ("acg", "0.1.0", (2, 0, 0, 1, 1, 0)),
+        ("azure_policy", "ASC Default initiative", (0, 4, 1, 0, 2, 3)),
+        ("prowler", "5.45.0", (3, 1, 0, 2, 1, 0)),
+    ):
+        case = event(
+            "VALIDATION_CASE",
+            {
+                "case_id": "ACG-VAL-LIVE",
+                "tool": tool,
+                "tool_version": tool_version,
+                **dict(
+                    zip(
+                        ("tp", "tn", "fp", "fn", "not_comparable", "error"),
+                        counts,
+                        strict=True,
+                    )
+                ),
+            },
+            resource=None,
+        )
+        case["source"]["collector"] = "live_validation"
+        cases.append(case)
+    html = render_report(cases)
+    assert "ACG 0.1.0 · Prowler 5.45.0 · Azure Policy: ASC Default initiative" in html
+    assert (
+        '<th scope="row">ACG</th><td>TP 3 · TN 2 · FP 3 · FN 5 · not comparable 1 · error 1'
+        in html
+    )
+    assert (
+        '<th scope="row">Azure Policy</th><td>TP 0 · TN 4 · FP 1 · FN 0 · not comparable 2 · error 3'
+        in html
+    )
+    assert (
+        '<th scope="row">Prowler</th><td>TP 3 · TN 1 · FP 0 · FN 2 · not comparable 1 · error 0'
+        in html
+    )
+    assert "Fixture confusion matrix" not in html
+
+
+def test_validation_tool_metadata_is_allowlisted():
+    case = event(
+        "VALIDATION_CASE",
+        {
+            "case_id": "ACG-VAL-LIVE",
+            "tool": ["acg"],
+            "tool_version": "<script>",
+            "not_comparable": -1,
+            "error": True,
+        },
+        resource=None,
+    )
+    data = public_events([case])[0]["data"]
+    assert data["tool"] is None
+    assert data["tool_version"] is None
+    assert data["not_comparable"] is None
+    assert data["error"] is None
 
 
 def test_filter_controls_use_a_matching_csp_script_hash():

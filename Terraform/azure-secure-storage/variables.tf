@@ -98,10 +98,17 @@ variable "vpn_client_root_certificate_name" {
   default     = "nt542_auto-p2s-root-cert"
 }
 
+variable "enable_vpn_gateway" {
+  description = "Create the Point-to-Site VPN gateway (slow to provision and billed hourly)"
+  type        = bool
+  default     = false
+}
+
 variable "vpn_client_root_certificate_data" {
-  description = "Base64 public certificate data for Point-to-Site root certificate"
+  description = "Base64 public certificate data for Point-to-Site root certificate (required when enable_vpn_gateway is true)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # ── Storage ───────────────────────────────────────────────────────────────────

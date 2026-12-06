@@ -114,18 +114,47 @@ def test_normalization_accepts_blob_service_scope_and_ipv6_port():
         normalize_storage_rows(COLUMNS, [row], ACCOUNT, RESOURCE)
 
 
+def test_normalization_defaults_null_operation_count_and_rejects_invalid_count():
+    row = [
+        datetime(2026, 10, 27, tzinfo=UTC),
+        ACCOUNT,
+        "GetBlob",
+        "200",
+        "198.51.100.4",
+        "corr-1",
+        None,
+        "object-id",
+        RESOURCE,
+    ]
+    event = normalize_storage_rows(COLUMNS, [row], ACCOUNT, RESOURCE)[0]
+    assert event.operation_count == 1
+    row[6] = 1
+    assert normalize_storage_rows(COLUMNS, [row], ACCOUNT, RESOURCE)[0].key == event.key
+    row[6] = "abc"
+    with pytest.raises(MonitorQueryError):
+        normalize_storage_rows(COLUMNS, [row], ACCOUNT, RESOURCE)
+    row[6] = -1
+    with pytest.raises(MonitorQueryError):
+        normalize_storage_rows(COLUMNS, [row], ACCOUNT, RESOURCE)
+
+
 def test_query_handles_empty_full_success_and_rejects_partial():
-    client = SimpleNamespace(
-        query_workspace=lambda *args, **kwargs: SimpleNamespace(
+    calls = []
+
+    def query_workspace(*args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(
             status="Success", tables=[SimpleNamespace(columns=list(COLUMNS), rows=[])]
         )
-    )
+
+    client = SimpleNamespace(query_workspace=query_workspace)
     assert (
         query_storage_events(
             client, "11111111-1111-4111-8111-111111111111", ACCOUNT, RESOURCE, 45
         )
         == []
     )
+    assert "server_timeout" not in calls[0][1]
     partial = SimpleNamespace(
         query_workspace=lambda *args, **kwargs: SimpleNamespace(
             status="PartialError", partial_data=[]

@@ -117,7 +117,7 @@ def normalize_storage_rows(
         operation = row["OperationName"]
         try:
             status = int(row["StatusCode"])
-            count = int(row["OperationCount"])
+            count = 1 if row["OperationCount"] is None else int(row["OperationCount"])
         except (TypeError, ValueError) as exc:
             raise MonitorQueryError("invalid StorageBlobLogs status or count") from exc
         if (
@@ -185,7 +185,6 @@ def query_storage_events(
             workspace_id,
             query,
             timespan=timedelta(minutes=lookback_minutes),
-            server_timeout=30,
         )
     except Exception as exc:
         raise MonitorQueryError("Log Analytics query failed") from exc

@@ -58,6 +58,20 @@ RESOURCE_FIELDS = frozenset({"service", "name", "resource_group", "subscription_
 _append_lock = threading.Lock()
 
 
+def _validate_resource(resource: object) -> None:
+    if not isinstance(resource, dict) or not set(resource) <= RESOURCE_FIELDS:
+        raise EvidenceError("invalid resource reference")
+    if any(
+        value is not None and not isinstance(value, str) for value in resource.values()
+    ):
+        raise EvidenceError("invalid resource reference field")
+    if not all(
+        isinstance(resource.get(key), str) and resource[key].strip()
+        for key in ("service", "name", "resource_group")
+    ):
+        raise EvidenceError("resource reference is incomplete")
+
+
 def _validate(event: object) -> dict:
     if not isinstance(event, dict) or set(event) != REQUIRED_FIELDS:
         raise EvidenceError("evidence event has missing or unknown fields")
@@ -81,18 +95,7 @@ def _validate(event: object) -> dict:
         raise EvidenceError("invalid evidence timestamp") from exc
     resource = event["resource"]
     if resource is not None:
-        if not isinstance(resource, dict) or not set(resource) <= RESOURCE_FIELDS:
-            raise EvidenceError("invalid resource reference")
-        if any(
-            value is not None and not isinstance(value, str)
-            for value in resource.values()
-        ):
-            raise EvidenceError("invalid resource reference field")
-        if not all(
-            isinstance(resource.get(key), str) and resource[key].strip()
-            for key in ("service", "name", "resource_group")
-        ):
-            raise EvidenceError("resource reference is incomplete")
+        _validate_resource(resource)
     source = event["source"]
     if not isinstance(source, dict) or not all(
         isinstance(source.get(key), str) and source[key].strip()
@@ -101,6 +104,12 @@ def _validate(event: object) -> dict:
         raise EvidenceError("source metadata is incomplete")
     if not isinstance(event["data"], dict):
         raise EvidenceError("event data must be an object")
+    if event["event_type"] == "RUN_COMPLETED" and "resources" in event["data"]:
+        resources = event["data"]["resources"]
+        if not isinstance(resources, list):
+            raise EvidenceError("run resources must be a list")
+        for item in resources:
+            _validate_resource(item)
     try:
         encoded = json.dumps(event, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:

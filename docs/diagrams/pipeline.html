@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>acg pipeline · Data flow</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #0067b8;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1320px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 1260px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · pipeline</p>
+    <h1>From deploy to evidence</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1260 496" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pipeline-title pipeline-desc">
+        <title id="pipeline-title">acg pipeline from deploy to evidence</title>
+        <desc id="pipeline-desc">Terraform deploys the Azure lab. acg scan reads its state through ARM and evaluates YAML rules into findings stored as JSONL evidence. A finding can become a gated remediation that writes one field back through ARM, and evidence renders into a redacted HTML report. Blob logs flow to Log Analytics, where acg incident queries them with bounded KQL, revokes matching exceptions and records evidence.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0067b8"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c2d91"/></marker>
+        </defs>
+        <path d="M220,156 H289" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="221.0" y="135" width="68.0" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="255.0" y="144" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ARM DEPLOY</text>
+        <path d="M470,156 H539" fill="none" stroke="#5c2d91" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="471.0" y="135" width="68.0" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="505.0" y="144" fill="#5c2d91" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">READ STATE</text>
+        <path d="M720,156 H789" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="726.6" y="135" width="56.8" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="755.0" y="144" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">EVALUATE</text>
+        <path d="M970,156 H1039" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="971.0" y="135" width="68.0" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1005.0" y="144" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">EXACT PLAN</text>
+        <path d="M1130,120 V72 Q1130,64 1122,64 H388 Q380,64 380,72 V119" fill="none" stroke="#0067b8" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <rect x="709.8" y="43" width="90.4" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="755" y="52" fill="#0067b8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ONE FIELD, ARM</text>
+        <path d="M380,192 V319" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="388.0" y="251" width="62.4" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="394" y="260" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">BLOB LOGS</text>
+        <path d="M470,356 H539" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="490.6" y="335" width="28.8" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="505" y="344" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">KQL</text>
+        <path d="M720,356 H852 Q860,356 860,348 V193" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="797.2" y="263" width="56.8" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="848" y="272" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end" letter-spacing="0.06em">EVIDENCE</text>
+        <path d="M920,192 V272 Q920,280 928,280 H1122 Q1130,280 1130,288 V319" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="1002.2" y="259" width="45.6" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1025" y="268" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">RENDER</text>
+        <g data-node-id="tf"><rect x="40" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="40" y="120" width="180" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="48" y="128" width="26" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="61.0" y="137" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">IAC</text>
+        <text x="130.0" y="162" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Terraform root</text>
+        <text x="130.0" y="178" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">operator plan + apply</text></g>
+        <g data-node-id="az"><rect x="290" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="290" y="120" width="180" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="298" y="128" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="308.0" y="137" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">RG</text>
+        <text x="380.0" y="162" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Azure lab</text>
+        <text x="380.0" y="178" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Storage · KV · SQL</text></g>
+        <g data-node-id="scan"><rect x="540" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="540" y="120" width="180" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="548" y="128" width="26" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="561.0" y="137" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="630.0" y="162" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">acg scan</text>
+        <text x="630.0" y="178" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">collectors · YAML rules</text></g>
+        <g data-node-id="find"><rect x="790" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="790" y="120" width="180" height="72" rx="6" fill="rgba(0,103,184,0.08)" stroke="#0067b8" stroke-width="1.2"/>
+        <rect x="798" y="128" width="26" height="12" rx="2" fill="transparent" stroke="#0067b8" stroke-width="0.8"/>
+        <text x="811.0" y="137" fill="#0067b8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">OUT</text>
+        <text x="880.0" y="162" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Findings</text>
+        <text x="880.0" y="178" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">JSONL evidence</text></g>
+        <g data-node-id="rem"><rect x="1040" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="1040" y="120" width="180" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="1048" y="128" width="26" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="1061.0" y="137" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FIX</text>
+        <text x="1130.0" y="162" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Gated remediation</text>
+        <text x="1130.0" y="178" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">plan · approve · apply</text></g>
+        <g data-node-id="law"><rect x="290" y="320" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="290" y="320" width="180" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="298" y="328" width="26" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="311.0" y="337" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">LOG</text>
+        <text x="380.0" y="362" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Log Analytics</text>
+        <text x="380.0" y="378" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">StorageBlobLogs</text></g>
+        <g data-node-id="inc"><rect x="540" y="320" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="540" y="320" width="180" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="548" y="328" width="26" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="561.0" y="337" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+        <text x="630.0" y="362" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">acg incident</text>
+        <text x="630.0" y="378" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">revokes exceptions</text></g>
+        <g data-node-id="rep"><rect x="1040" y="320" width="180" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="1040" y="320" width="180" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="1048" y="328" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+        <text x="1064.0" y="337" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">HTML</text>
+        <text x="1130.0" y="362" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">HTML report</text>
+        <text x="1130.0" y="378" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">redacted view</text></g>
+        <line x1="40" y1="432" x2="1220" y2="432" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="452" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+        <line x1="40" y1="469" x2="68" y2="469" stroke="#5c2d91" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="76" y="472" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">ARM read</text>
+        <line x1="156" y1="469" x2="184" y2="469" stroke="#0067b8" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <text x="192" y="472" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Approved ARM write</text>
+        <line x1="322" y1="469" x2="350" y2="469" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="358" y="472" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Local step</text>
+        <line x1="448" y1="469" x2="476" y2="469" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="484" y="472" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Incident path</text>
+        <rect x="589" y="464" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="609" y="472" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Azure service</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

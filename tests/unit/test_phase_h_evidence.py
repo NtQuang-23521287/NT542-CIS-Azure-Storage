@@ -51,6 +51,20 @@ def test_evidence_rejects_unknown_type_and_missing_fields(tmp_path):
         read_events(path)
 
 
+@pytest.mark.parametrize(
+    "resources", ["storage-account", [None], [{"service": "storage"}]]
+)
+def test_completed_run_rejects_invalid_resources(resources):
+    with pytest.raises(EvidenceError):
+        make_event(
+            "RUN_COMPLETED",
+            run_id="run-1",
+            resource=None,
+            source={"mode": "fixture", "collector": "storage"},
+            data={"status": "COMPLETED", "resources": resources},
+        )
+
+
 def test_report_input_and_append_refuse_oversized_stream(tmp_path, monkeypatch):
     path = tmp_path / "evidence.jsonl"
     path.write_bytes(b"x" * 32)
