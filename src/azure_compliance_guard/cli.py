@@ -9,6 +9,8 @@ from importlib.resources import as_file, files
 from pathlib import Path
 from uuid import uuid4
 
+from azure.core.exceptions import AzureError
+
 from azure_compliance_guard.azure_cli import AzureCliJsonRunner
 from azure_compliance_guard.collectors import (
     AzureKeyVaultCollector,
@@ -781,6 +783,15 @@ def main(argv: list[str] | None = None) -> int:
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         print(f"Invalid fixture or configuration: {exc}", file=sys.stderr)
         return EXIT_CONFIGURATION_ERROR
+    except AzureError as exc:
+        # Only the type and Azure error code: SDK messages can echo request details.
+        code = getattr(getattr(exc, "error", None), "code", None)
+        print(
+            f"Operational failure: {type(exc).__name__}"
+            + (f" ({code})" if code else ""),
+            file=sys.stderr,
+        )
+        return EXIT_OPERATIONAL_ERROR
     except (OSError, RuntimeError) as exc:
         print(f"Operational failure: {exc}", file=sys.stderr)
         return EXIT_OPERATIONAL_ERROR
