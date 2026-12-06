@@ -35,6 +35,10 @@ provider "azurerm" {
   skip_provider_registration = true
 
   features {
+    # Storage public access is disabled; skip data-plane polling after create.
+    storage {
+      data_plane_available = false
+    }
     key_vault {
       purge_soft_delete_on_destroy = false
     }

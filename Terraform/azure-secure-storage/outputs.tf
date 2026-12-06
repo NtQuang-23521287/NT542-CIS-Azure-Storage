@@ -34,17 +34,17 @@ output "subnet_private_endpoint_id" {
 
 output "vpn_gateway_name" {
   description = "Name of the Point-to-Site VPN Gateway"
-  value       = azurerm_virtual_network_gateway.vpn_gateway.name
+  value       = try(azurerm_virtual_network_gateway.vpn_gateway[0].name, null)
 }
 
 output "vpn_gateway_public_ip" {
   description = "Public IP address used by the Point-to-Site VPN Gateway"
-  value       = azurerm_public_ip.vpn_gateway_pip.ip_address
+  value       = try(azurerm_public_ip.vpn_gateway_pip[0].ip_address, null)
 }
 
 output "vpn_client_address_space" {
   description = "Address pool assigned to Point-to-Site VPN clients"
-  value       = azurerm_virtual_network_gateway.vpn_gateway.vpn_client_configuration[0].address_space
+  value       = try(azurerm_virtual_network_gateway.vpn_gateway[0].vpn_client_configuration[0].address_space, null)
 }
 
 output "storage_account_id" {

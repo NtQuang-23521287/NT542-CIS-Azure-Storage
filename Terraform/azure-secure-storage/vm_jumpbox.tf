@@ -65,6 +65,11 @@ resource "azurerm_linux_virtual_machine" "jumpbox" {
     storage_account_type = "Standard_LRS"
   }
 
+  # Lets run-command scripts reach Storage and Key Vault through private endpoints.
+  identity {
+    type = "SystemAssigned"
+  }
+
   source_image_reference {
     publisher = "Canonical"
     offer     = "0001-com-ubuntu-server-jammy"
@@ -73,4 +78,22 @@ resource "azurerm_linux_virtual_machine" "jumpbox" {
   }
 
   tags = var.tags
+}
+
+resource "azurerm_role_assignment" "jumpbox_blob_data" {
+  scope                = azurerm_storage_account.sa.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_linux_virtual_machine.jumpbox.identity[0].principal_id
+}
+
+resource "azurerm_role_assignment" "jumpbox_key_vault_reader" {
+  scope                = azurerm_key_vault.kv.id
+  role_definition_name = "Key Vault Reader"
+  principal_id         = azurerm_linux_virtual_machine.jumpbox.identity[0].principal_id
+}
+
+resource "azurerm_role_assignment" "jumpbox_rg_reader" {
+  scope                = data.azurerm_resource_group.rg.id
+  role_definition_name = "Reader"
+  principal_id         = azurerm_linux_virtual_machine.jumpbox.identity[0].principal_id
 }
