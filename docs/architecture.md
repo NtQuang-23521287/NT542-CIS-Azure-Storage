@@ -2,20 +2,9 @@
 
 The installable `acg` CLI collects Azure configuration, evaluates versioned YAML rules, writes local evidence, and prepares controlled remediation. The older `Compliance/engine` monitor remains for compatibility; it is plan-only. See [Phase F status](phase-f-status.md), [Phase I status](phase-i-status.md), and [Phase H status](phase-h-status.md) for tested boundaries.
 
-```mermaid
-flowchart LR
-    Operator -->|manual plan and apply| TF[Terraform root]
-    TF -->|ARM control plane| Azure[Dedicated Azure lab RG]
-    Azure -->|read-only SDK or CLI| Collectors[acg collectors]
-    Azure -->|Blob diagnostics| LAW[Log Analytics]
-    LAW -->|bounded KQL query| Incident[acg incident]
-    Collectors --> Rules[Versioned YAML rules]
-    Rules --> Findings[Findings and local JSONL evidence]
-    Findings --> Plan[Exact remediation plan]
-    Plan -->|hash approval, state recheck, scoped identity| Execute[Allowlisted executor]
-    Findings --> Report[Redacted local HTML report]
-    Incident --> Exceptions[Local SQLite exception audit]
-```
+![Pipeline: Terraform deploys the lab, acg scan reads state through ARM into findings and JSONL evidence, gated remediation writes one field back, evidence renders a redacted HTML report, and acg incident queries Blob logs in Log Analytics](images/pipeline.svg)
+
+The network view is [images/architecture.svg](images/architecture.svg); the remediation gates are in [images/remediation-sequence.svg](images/remediation-sequence.svg). Editable sources live in [diagrams/](diagrams/).
 
 ## Deployment boundary
 
