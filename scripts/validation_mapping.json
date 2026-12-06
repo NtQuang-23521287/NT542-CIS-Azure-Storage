@@ -1,0 +1,230 @@
+{
+  "ACG-STO-001": {
+    "policy": {
+      "definition_names": [
+        "404c3081-a854-4457-ae30-26a93ef643f9"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "storage_secure_transfer_required_is_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-STO-002": {
+    "policy": {
+      "definition_names": [],
+      "status": "NOT_COMPARABLE"
+    },
+    "prowler": {
+      "check_ids": [
+        "storage_ensure_minimum_tls_version_12"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-STO-003": {
+    "policy": {
+      "definition_names": [
+        "2a1a9cdf-e04d-429a-8416-3bfb72a1b26f"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "storage_account_public_network_access_disabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-STO-004": {
+    "policy": {
+      "definition_names": [],
+      "status": "NOT_COMPARABLE"
+    },
+    "prowler": {
+      "check_ids": [
+        "storage_blob_versioning_is_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-001": {
+    "policy": {
+      "definition_names": [
+        "55615ac9-af46-4a59-874e-391cc3dfb490"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_access_only_through_private_endpoints"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-002": {
+    "policy": {
+      "definition_names": [
+        "12d4fa5e-1f9f-4c21-97a9-b99b3c6611b5"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_rbac_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-003": {
+    "policy": {
+      "definition_names": [
+        "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_recoverable"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-004": {
+    "policy": {
+      "definition_names": [
+        "1e66c121-a66a-4b1f-9b83-0fd99bf0fc2d"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_recoverable"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-005": {
+    "policy": {
+      "definition_names": [
+        "a6abeaec-4d90-4a02-805f-6b26c4d3fbe9"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_private_endpoints"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-006": {
+    "policy": {
+      "definition_names": [],
+      "status": "NOT_COMPARABLE"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_rbac_key_expiration_set"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-KV-007": {
+    "policy": {
+      "definition_names": [],
+      "status": "NOT_COMPARABLE"
+    },
+    "prowler": {
+      "check_ids": [
+        "keyvault_rbac_secret_expiration_set"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-SQL-001": {
+    "policy": {
+      "definition_names": [
+        "a6fb4358-5bf4-4ad7-ba82-2cd2f41ce5e9"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "sqlserver_auditing_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-SQL-002": {
+    "policy": {
+      "definition_names": [
+        "abfb4388-5bf4-4ad7-ba82-2cd2f41ceae9"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "sqlserver_microsoft_defender_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-SQL-003": {
+    "policy": {
+      "definition_names": [
+        "32e6bbec-16b6-44c2-be37-c5b672d103cf"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "sqlserver_recommended_minimal_tls_version"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-SQL-004": {
+    "policy": {
+      "definition_names": [
+        "1b8ca024-1d5c-4dec-8995-b1a932b41780"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "sqlserver_unrestricted_inbound_access"
+      ],
+      "status": "PARTIAL"
+    }
+  },
+  "ACG-SQL-005": {
+    "policy": {
+      "definition_names": [
+        "7698e800-9299-47a6-b3b6-5a0fee576eed"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [],
+      "status": "NOT_COMPARABLE"
+    }
+  },
+  "ACG-SQL-006": {
+    "policy": {
+      "definition_names": [
+        "1f314764-cb73-4fc9-b863-8eca98ac36e9"
+      ],
+      "status": "PARTIAL"
+    },
+    "prowler": {
+      "check_ids": [
+        "sqlserver_azuread_administrator_enabled"
+      ],
+      "status": "PARTIAL"
+    }
+  }
+}

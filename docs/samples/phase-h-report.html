@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-N8ajPnsP0yr1LEFzHwB5xlCRdaE/nVJuC33X9MHsMGo='; img-src data:; base-uri 'none'; form-action 'none'">
   <title>ACG Evidence Report</title>
   <style>
-    :root { color-scheme: dark; --bg:#0c151c; --panel:#14242d; --line:#29404a; --text:#eaf4f3; --muted:#a4b8bc; --accent:#71d4bc; --amber:#f3c97d; --red:#f08c83; }
+    :root { color-scheme: light; --bg:#ffffff; --panel:#f6f8fa; --line:#d0d7de; --text:#1f2328; --muted:#59636e; --accent:#0a7a5e; --amber:#9a6700; --red:#cf222e; }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
     a { color:var(--accent); }
@@ -26,7 +26,7 @@
     .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:18px; min-height:112px; }
     .card .label { display:block; color:var(--muted); font-size:.77rem; text-transform:uppercase; letter-spacing:.08em; }
     .card strong { display:block; margin-top:10px; font-size:1.85rem; font-variant-numeric:tabular-nums; line-height:1; }
-    .card.primary { border-color:#438b80; }
+    .card.primary { border-color:var(--accent); }
     .card.primary strong { color:var(--accent); }
     .metric-groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
     .metric-group { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
@@ -56,7 +56,7 @@
     .timeline time { display:block; color:var(--muted); font-size:.77rem; }
     .timeline .event { font-weight:700; }
     .timeline .detail { color:var(--muted); font-size:.83rem; }
-    .note { border-left:3px solid var(--amber); padding:10px 14px; background:#2a2a25; color:#f7e4c4; }
+    .note { border-left:3px solid var(--amber); padding:10px 14px; background:#fff8c5; color:var(--text); }
     .stack-gap { margin-top:12px; }
     .empty { color:var(--muted); padding:20px; }
     footer { border-top:1px solid var(--line); margin-top:32px; padding-top:20px; color:var(--muted); font-size:.82rem; }
@@ -70,7 +70,7 @@
       <div class="eyebrow">Azure Compliance Guard / Evidence</div>
       <h1>Compliance snapshot</h1>
       <p class="subtitle">Static, offline report from append-only local evidence.</p>
-      <div class="meta"><span>Fixture demonstration</span><span>Generated 2026-10-24 05:01 UTC</span><span>Public identifiers are pseudonymized</span></div>
+      <div class="meta"><span>Fixture demonstration</span><span>Generated 2026-12-06 04:29 UTC</span><span>Public identifiers are pseudonymized</span></div>
     </header>
     <main>
       <section aria-labelledby="overview-title">
@@ -128,23 +128,23 @@
         <div class="section-heading"><h2 id="timeline-title">Timeline</h2><p>Events in timestamp order</p></div>
         <div class="panel"><ol class="timeline">
           <li><time datetime="2026-10-24T10:00:00+00:00">2026-10-24T10:00:00+00:00</time><div class="event">RUN STARTED</div><div class="detail">fixture · Scan</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
-          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · storage-a412439a18 · WARNING</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · WARNING</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · key_vault-4701c632a3 · WARNING</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · CRITICAL</div></li>
+          <li><time datetime="2026-10-24T10:01:00+00:00">2026-10-24T10:01:00+00:00</time><div class="event">FINDING</div><div class="detail">fixture · Scan · sql-78de46810c · WARNING</div></li>
           <li><time datetime="2026-10-24T10:02:00+00:00">2026-10-24T10:02:00+00:00</time><div class="event">RUN COMPLETED</div><div class="detail">fixture · Scan</div></li>
           <li><time datetime="2026-10-24T10:03:00+00:00">2026-10-24T10:03:00+00:00</time><div class="event">VALIDATION CASE</div><div class="detail">fixture · Fixture validation</div></li>
           <li><time datetime="2026-10-24T10:04:00+00:00">2026-10-24T10:04:00+00:00</time><div class="event">VALIDATION CASE</div><div class="detail">fixture · Fixture validation</div></li>
